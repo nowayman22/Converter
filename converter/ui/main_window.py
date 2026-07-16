@@ -252,6 +252,8 @@ class MainWindow(QMainWindow):
                 skipped += 1
                 last_error = str(exc)
         if not files:
+            if paths:
+                self.statusBar().showMessage("No video files found.")
             return
         summary = f"Added {added} file(s)"
         if skipped:
@@ -412,10 +414,8 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event) -> None:
         st = QSettings("converter", "converter")
         st.setValue("codec", self.codec_combo.currentText())
-        if self.quality_stack.currentIndex() == 0:
-            st.setValue("variant", self.variant_combo.currentText())
-        else:
-            st.setValue("crf", self.crf_slider.value())
+        st.setValue("variant", self.variant_combo.currentText())
+        st.setValue("crf", self.crf_slider.value())
         st.setValue("resolution", self.res_combo.currentText())
         st.setValue("fps", self.fps_combo.currentText())
         st.setValue("audio", self.audio_combo.currentText())
