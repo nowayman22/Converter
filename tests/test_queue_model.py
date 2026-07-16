@@ -1,0 +1,51 @@
+from pathlib import Path
+
+from converter.core.probe import MediaInfo
+from converter.ui.queue_model import QueueModel, Status
+
+
+def make_info(name="clip.mp4"):
+    return MediaInfo(
+        path=Path(f"/x/{name}"), duration=10.0, video_codec="hevc",
+        width=3840, height=2160, fps=25.0, pix_fmt="yuv422p10le",
+        bit_depth=10, chroma="4:2:2", audio_codec="aac", audio_channels=2,
+    )
+
+
+def test_add_and_data():
+    m = QueueModel()
+    m.add(make_info())
+    assert m.rowCount() == 1
+    assert m.columnCount() == 4
+    assert m.data(m.index(0, 0)) == "clip.mp4"
+    assert "3840x2160" in m.data(m.index(0, 1))
+    assert m.data(m.index(0, 2)) == "Pending"
+    assert m.data(m.index(0, 3)) == "0%"
+
+
+def test_contains_and_remove():
+    m = QueueModel()
+    m.add(make_info("a.mp4"))
+    m.add(make_info("b.mp4"))
+    assert m.contains(Path("/x/a.mp4"))
+    m.remove_rows([0])
+    assert not m.contains(Path("/x/a.mp4"))
+    assert m.rowCount() == 1
+
+
+def test_update_and_pending_rows():
+    m = QueueModel()
+    m.add(make_info("a.mp4"))
+    m.add(make_info("b.mp4"))
+    m.add(make_info("c.mp4"))
+    m.update(0, status=Status.DONE, progress=100.0)
+    m.update(1, status=Status.FAILED, error="boom")
+    assert m.pending_rows() == [1, 2]
+    assert m.data(m.index(0, 3)) == "100%"
+
+
+def test_clear():
+    m = QueueModel()
+    m.add(make_info())
+    m.clear()
+    assert m.rowCount() == 0
