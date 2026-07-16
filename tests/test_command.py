@@ -86,6 +86,13 @@ def test_audio_encode_pcm_for_mov():
     assert has_seq(c, ["-c:a", "pcm_s16le"])
 
 
+def test_audio_encode_aac_for_mp4():
+    s = ConversionSettings(codec=Codec.H264, audio=AudioMode.ENCODE, audio_bitrate=256)
+    c = build_command(SRC, Path("/out/clip.mp4"), s, "pcm_s16le")
+    assert has_seq(c, ["-c:a", "aac"])
+    assert has_seq(c, ["-b:a", "256k"])
+
+
 def test_audio_none():
     c = build_command(SRC, OUT, ConversionSettings(audio=AudioMode.NONE), "aac")
     assert "-an" in c
