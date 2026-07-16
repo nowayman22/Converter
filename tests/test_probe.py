@@ -74,3 +74,39 @@ def test_missing_duration_raises():
     }
     with pytest.raises(ProbeError):
         parse_probe_output(data, Path("/x/img.png"))
+
+
+def test_non_numeric_duration_raises():
+    data = {
+        "streams": [
+            {
+                "codec_type": "video",
+                "codec_name": "h264",
+                "width": 1920,
+                "height": 1080,
+                "pix_fmt": "yuv420p",
+                "avg_frame_rate": "25/1",
+            }
+        ],
+        "format": {"duration": "N/A"},
+    }
+    with pytest.raises(ProbeError):
+        parse_probe_output(data, Path("/x/na.mp4"))
+
+
+def test_unknown_chroma_is_question_mark():
+    data = {
+        "streams": [
+            {
+                "codec_type": "video",
+                "codec_name": "vp9",
+                "width": 640,
+                "height": 480,
+                "pix_fmt": "gbrp",
+                "avg_frame_rate": "25/1",
+            }
+        ],
+        "format": {"duration": "2.0"},
+    }
+    info = parse_probe_output(data, Path("/x/g.webm"))
+    assert info.chroma == "?"

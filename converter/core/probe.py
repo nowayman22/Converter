@@ -21,6 +21,7 @@ class MediaInfo:
     fps: float
     pix_fmt: str
     bit_depth: int
+    # "4:2:0", "4:2:2", "4:4:4", or "?" when the pixel format has no such tag
     chroma: str
     audio_codec: str | None
     audio_channels: int | None
@@ -33,7 +34,8 @@ def _parse_rate(rate: str) -> float:
     num, _, den = rate.partition("/")
     try:
         if den:
-            return float(num) / float(den) if float(den) else 0.0
+            d = float(den)
+            return float(num) / d if d else 0.0
         return float(num)
     except ValueError:
         return 0.0
