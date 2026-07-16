@@ -50,13 +50,29 @@ def test_runner_converts_clip_to_prores(clip, tmp_path):
     assert converted.audio_codec.startswith("pcm")
 
 
-def test_cancel_removes_partial_output(clip, tmp_path):
+@pytest.fixture
+def slow_clip(tmp_path):
+    # 1080p/10s source so the H.265 encode below reliably outlives the
+    # 200ms cancel timer even on fast machines.
+    src = tmp_path / "big.mp4"
+    subprocess.run(
+        [
+            "ffmpeg", "-v", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=size=1920x1080:rate=25:duration=10",
+            "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p",
+            str(src),
+        ],
+        check=True,
+    )
+    return src
+
+
+def test_cancel_removes_partial_output(slow_clip, tmp_path):
     app = QCoreApplication.instance() or QCoreApplication([])
-    # H.265 at a slow preset so the job is still running when we cancel
     settings = ConversionSettings(codec=Codec.H265, crf=28, audio=AudioMode.NONE)
-    info = probe(clip)
+    info = probe(slow_clip)
     out = tmp_path / "slow.mp4"
-    job = Job(clip, out, build_command(clip, out, settings, info.audio_codec), info.duration)
+    job = Job(slow_clip, out, build_command(slow_clip, out, settings, info.audio_codec), info.duration)
 
     results: dict = {}
     runner = JobRunner()
