@@ -4,12 +4,12 @@ from __future__ import annotations
 def progress_stats(fields: dict[str, str], duration: float) -> tuple[float, float, float]:
     """Compute (percent, speed, eta_seconds) from ffmpeg -progress fields."""
     try:
-        elapsed = int(fields.get("out_time_us", "")) / 1_000_000
+        elapsed = int(fields.get("out_time_us", "N/A")) / 1_000_000
     except ValueError:
         elapsed = 0.0
     percent = min(100.0, elapsed / duration * 100) if duration > 0 else 0.0
     try:
-        speed = float(fields.get("speed", "").rstrip("x"))
+        speed = float(fields.get("speed", "N/A").rstrip("x"))
     except ValueError:
         speed = 0.0
     remaining = max(0.0, duration - elapsed)

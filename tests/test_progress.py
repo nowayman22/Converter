@@ -14,6 +14,28 @@ def test_progress_stats_handles_na():
     assert progress_stats(fields, duration=10.0) == (0.0, 0.0, 0.0)
 
 
+def test_na_speed_with_valid_time():
+    fields = {"out_time_us": "5000000", "speed": "N/A"}
+    percent, speed, eta = progress_stats(fields, duration=10.0)
+    assert percent == 50.0
+    assert speed == 0.0
+    assert eta == 0.0
+
+
+def test_na_time_with_valid_speed():
+    fields = {"out_time_us": "N/A", "speed": "2.0x"}
+    percent, speed, eta = progress_stats(fields, duration=10.0)
+    assert percent == 0.0
+    assert speed == 2.0
+    assert eta == 5.0
+
+
+def test_zero_duration_gives_zero_percent():
+    fields = {"out_time_us": "5000000", "speed": "1.0x"}
+    percent, _, _ = progress_stats(fields, duration=0.0)
+    assert percent == 0.0
+
+
 def test_percent_capped_at_100():
     fields = {"out_time_us": "20000000", "speed": "1.0x"}
     percent, _, eta = progress_stats(fields, duration=10.0)
