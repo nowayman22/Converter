@@ -48,6 +48,12 @@ class JobRunner(QObject):
         if self._proc is not None:
             self._proc.kill()
 
+    def shutdown(self) -> None:
+        """Cancel and synchronously wait so partial output cleanup runs."""
+        self.cancel()
+        if self._proc is not None:
+            self._proc.waitForFinished(3000)
+
     def _release_proc(self) -> None:
         if self._proc is not None:
             self._proc.deleteLater()
@@ -112,7 +118,7 @@ class JobRunner(QObject):
             and code == 0
             and not self._cancelled
         )
-        if not ok:
+        if not ok and job.output != job.source:
             job.output.unlink(missing_ok=True)
         self._release_proc()
         self._current = None

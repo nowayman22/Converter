@@ -31,6 +31,10 @@ def output_path(
     ext = CONTAINER[codec]
     candidate = dest_dir / (source.stem + ext)
     if overwrite:
+        n = 1
+        while candidate in taken:
+            candidate = dest_dir / f"{source.stem}_{n}{ext}"
+            n += 1
         return candidate
     n = 1
     while candidate.exists() or candidate in taken:

@@ -57,7 +57,7 @@ class QueueModel(QAbstractTableModel):
             return item.info.path.name
         if col == 1:
             i = item.info
-            return f"{i.video_codec} {i.width}x{i.height} {i.fps:.3g}fps {i.bit_depth}-bit {i.chroma}"
+            return f"{i.video_codec} {i.width}x{i.height} {i.fps:.6g}fps {i.bit_depth}-bit {i.chroma}"
         if col == 2:
             return item.status.value
         return f"{item.progress:.0f}%"
@@ -84,6 +84,8 @@ class QueueModel(QAbstractTableModel):
 
     def update(self, row: int, *, status: Status | None = None,
                progress: float | None = None, error: str | None = None) -> None:
+        if not 0 <= row < len(self.items):
+            return
         item = self.items[row]
         if status is not None:
             item.status = status

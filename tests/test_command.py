@@ -124,3 +124,9 @@ def test_output_path_respects_taken(tmp_path):
     taken = {tmp_path / "a.mov"}
     p = output_path(Path("/in/a.mp4"), tmp_path, Codec.PRORES, overwrite=False, taken=taken)
     assert p == tmp_path / "a_1.mov"
+
+
+def test_output_path_overwrite_respects_taken(tmp_path):
+    taken = {tmp_path / "a.mov"}
+    p = output_path(Path("/in/a.mp4"), tmp_path, Codec.PRORES, overwrite=True, taken=taken)
+    assert p == tmp_path / "a_1.mov"

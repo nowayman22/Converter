@@ -69,3 +69,22 @@ def test_cancel_removes_partial_output(clip, tmp_path):
 
     assert results.get("ok") is False
     assert not out.exists()
+
+
+def test_failed_job_never_deletes_source(tmp_path):
+    app = QCoreApplication.instance() or QCoreApplication([])
+    src = tmp_path / "keep.mov"
+    src.write_bytes(b"precious footage")
+    job = Job(src, src, ["false"], 1.0)
+
+    results: dict = {}
+    runner = JobRunner()
+    runner.job_finished.connect(lambda row, ok, err: results.update(ok=ok))
+    runner.queue_finished.connect(app.quit)
+    QTimer.singleShot(10000, app.quit)
+    runner.start([(0, job)])
+    app.exec()
+
+    assert results.get("ok") is False
+    assert src.exists()
+    assert src.read_bytes() == b"precious footage"

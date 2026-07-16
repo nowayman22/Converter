@@ -213,7 +213,7 @@ class MainWindow(QMainWindow):
     # --- queue management --------------------------------------------------
 
     def dragEnterEvent(self, event: QDragEnterEvent) -> None:
-        if event.mimeData().hasUrls():
+        if event.mimeData().hasUrls() and not self.runner.running():
             event.acceptProposedAction()
 
     def dropEvent(self, event: QDropEvent) -> None:
@@ -343,10 +343,16 @@ class MainWindow(QMainWindow):
         for row in rows:
             info = self.model.items[row].info
             out = output_path(info.path, dest, s.codec, s.overwrite, taken)
+            if out.resolve() == info.path.resolve():
+                self.model.update(row, status=Status.FAILED, error="Output path equals the source file")
+                continue
             taken.add(out)
             args = build_command(info.path, out, s, info.audio_codec)
             jobs.append((row, Job(info.path, out, args, info.duration)))
             self.model.update(row, status=Status.PENDING, progress=0.0, error="")
+        if not jobs:
+            self.statusBar().showMessage("Nothing to convert.")
+            return
         self._total_jobs = len(jobs)
         self._done_jobs = 0
         self._cancelling = False
@@ -354,6 +360,8 @@ class MainWindow(QMainWindow):
         self.file_progress.setValue(0)
         self.start_btn.setEnabled(False)
         self.cancel_btn.setEnabled(True)
+        for b in (self.add_files_btn, self.add_folder_btn, self.remove_btn, self.clear_btn):
+            b.setEnabled(False)
         self.runner.start(jobs)
 
     def _cancel(self) -> None:
@@ -388,6 +396,8 @@ class MainWindow(QMainWindow):
     def _on_queue_finished(self) -> None:
         self.start_btn.setEnabled(True)
         self.cancel_btn.setEnabled(False)
+        for b in (self.add_files_btn, self.add_folder_btn, self.remove_btn, self.clear_btn):
+            b.setEnabled(True)
         self.file_stats.setText("")
         self.statusBar().showMessage("Cancelled." if self._cancelling else "Queue finished.")
         self._cancelling = False
@@ -412,6 +422,9 @@ class MainWindow(QMainWindow):
         self.overwrite_check.setChecked(st.value("overwrite") in (True, "true"))
 
     def closeEvent(self, event) -> None:
+        if self.runner.running():
+            self._cancelling = True
+            self.runner.shutdown()
         st = QSettings("converter", "converter")
         st.setValue("codec", self.codec_combo.currentText())
         st.setValue("variant", self.variant_combo.currentText())

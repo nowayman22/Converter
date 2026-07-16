@@ -66,3 +66,10 @@ def test_cancelled_rows_are_retryable():
     m.add(make_info("a.mp4"))
     m.update(0, status=Status.CANCELLED)
     assert m.pending_rows() == [0]
+
+
+def test_update_out_of_range_is_ignored():
+    m = QueueModel()
+    m.add(make_info())
+    m.update(5, status=Status.DONE)
+    assert m.items[0].status == Status.PENDING
