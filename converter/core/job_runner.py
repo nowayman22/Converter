@@ -1,0 +1,115 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import QObject, QProcess, Signal
+
+from converter.core.progress import ProgressParser
+
+
+@dataclass
+class Job:
+    source: Path
+    output: Path
+    args: list[str]   # full command line, args[0] is the program
+    duration: float   # source duration in seconds
+
+
+class JobRunner(QObject):
+    job_started = Signal(int)
+    job_progress = Signal(int, float, float, float)  # row, percent, speed, eta
+    job_finished = Signal(int, bool, str)            # row, ok, stderr tail
+    queue_finished = Signal()
+    log_line = Signal(str)
+
+    def __init__(self, parent: QObject | None = None) -> None:
+        super().__init__(parent)
+        self._jobs: list[tuple[int, Job]] = []
+        self._proc: QProcess | None = None
+        self._current: tuple[int, Job] | None = None
+        self._parser: ProgressParser | None = None
+        self._stderr_tail: list[str] = []
+        self._cancelled = False
+
+    def running(self) -> bool:
+        return self._proc is not None
+
+    def start(self, jobs: list[tuple[int, Job]]) -> None:
+        if self.running():
+            return
+        self._jobs = list(jobs)
+        self._cancelled = False
+        self._next()
+
+    def cancel(self) -> None:
+        self._cancelled = True
+        self._jobs.clear()
+        if self._proc is not None:
+            self._proc.kill()
+
+    def _next(self) -> None:
+        if not self._jobs:
+            self._proc = None
+            self._current = None
+            self.queue_finished.emit()
+            return
+        row, job = self._jobs.pop(0)
+        self._current = (row, job)
+        self._parser = ProgressParser(job.duration)
+        self._stderr_tail = []
+        proc = QProcess(self)
+        proc.setProgram(job.args[0])
+        proc.setArguments(job.args[1:])
+        proc.readyReadStandardOutput.connect(self._on_stdout)
+        proc.readyReadStandardError.connect(self._on_stderr)
+        proc.finished.connect(self._on_finished)
+        proc.errorOccurred.connect(self._on_error)
+        self._proc = proc
+        self.job_started.emit(row)
+        proc.start()
+
+    def _on_stdout(self) -> None:
+        if self._proc is None or self._current is None or self._parser is None:
+            return
+        text = bytes(self._proc.readAllStandardOutput()).decode(errors="replace")
+        row, _job = self._current
+        for percent, speed, eta in self._parser.feed(text):
+            self.job_progress.emit(row, percent, speed, eta)
+
+    def _on_stderr(self) -> None:
+        if self._proc is None:
+            return
+        text = bytes(self._proc.readAllStandardError()).decode(errors="replace")
+        for line in text.splitlines():
+            if line.strip():
+                self._stderr_tail.append(line)
+                self.log_line.emit(line)
+        del self._stderr_tail[:-15]
+
+    def _on_error(self, error: QProcess.ProcessError) -> None:
+        if error == QProcess.ProcessError.FailedToStart and self._current is not None:
+            row, _job = self._current
+            self._proc = None
+            self._current = None
+            self.job_finished.emit(row, False, "ffmpeg failed to start")
+            self._next()
+
+    def _on_finished(self, code: int, status: QProcess.ExitStatus) -> None:
+        if self._current is None:
+            return
+        row, job = self._current
+        ok = (
+            status == QProcess.ExitStatus.NormalExit
+            and code == 0
+            and not self._cancelled
+        )
+        if not ok:
+            job.output.unlink(missing_ok=True)
+        self.job_finished.emit(row, ok, "\n".join(self._stderr_tail))
+        self._proc = None
+        self._current = None
+        if self._cancelled:
+            self.queue_finished.emit()
+            return
+        self._next()
