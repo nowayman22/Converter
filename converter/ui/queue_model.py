@@ -37,7 +37,7 @@ class QueueModel(QAbstractTableModel):
         return 0 if parent.isValid() else len(self.items)
 
     def columnCount(self, parent: QModelIndex = QModelIndex()) -> int:
-        return len(HEADERS)
+        return 0 if parent.isValid() else len(HEADERS)
 
     def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
         if orientation == Qt.Orientation.Horizontal and role == Qt.ItemDataRole.DisplayRole:
@@ -91,7 +91,11 @@ class QueueModel(QAbstractTableModel):
             item.progress = progress
         if error is not None:
             item.error = error
-        self.dataChanged.emit(self.index(row, 0), self.index(row, len(HEADERS) - 1))
+        self.dataChanged.emit(
+            self.index(row, 0),
+            self.index(row, len(HEADERS) - 1),
+            [Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole],
+        )
 
     def pending_rows(self) -> list[int]:
         retryable = (Status.PENDING, Status.FAILED, Status.CANCELLED)

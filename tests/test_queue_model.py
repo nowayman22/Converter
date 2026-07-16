@@ -49,3 +49,20 @@ def test_clear():
     m.add(make_info())
     m.clear()
     assert m.rowCount() == 0
+
+
+def test_remove_rows_unsorted_multiple():
+    m = QueueModel()
+    m.add(make_info("a.mp4"))
+    m.add(make_info("b.mp4"))
+    m.add(make_info("c.mp4"))
+    m.remove_rows([2, 0])
+    assert m.rowCount() == 1
+    assert m.contains(Path("/x/b.mp4"))
+
+
+def test_cancelled_rows_are_retryable():
+    m = QueueModel()
+    m.add(make_info("a.mp4"))
+    m.update(0, status=Status.CANCELLED)
+    assert m.pending_rows() == [0]
