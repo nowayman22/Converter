@@ -20,6 +20,8 @@ def main() -> int:
         )
         return 1
     win = MainWindow()
+    if theme_watcher is not None:
+        theme_watcher.changed.connect(win.on_theme_changed)
     win.show()
     exit_code = app.exec()
     del theme_watcher
