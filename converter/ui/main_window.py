@@ -3,10 +3,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QSettings, Qt
-from PySide6.QtGui import QDragEnterEvent, QDropEvent
+from PySide6.QtCore import QEvent, QSettings, Qt
+from PySide6.QtGui import QColor, QDragEnterEvent, QDropEvent, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QFileDialog,
     QHBoxLayout,
     QHeaderView,
@@ -33,6 +34,28 @@ from converter.ui.source_pane import SourcePane
 
 VIDEO_EXTS = {".mp4", ".mov", ".mkv", ".mxf", ".avi", ".mts", ".m2ts", ".webm", ".m4v"}
 SOURCE_WIDTH = 176
+
+
+class QueueView(QTableView):
+    """Queue table: draws a centered hint while the queue is empty."""
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        model = self.model()
+        if model is not None and model.rowCount() == 0:
+            painter = QPainter(self.viewport())
+            color = QColor(theme.current_colors().get("foreground", "#d4be98"))
+            color.setAlpha(140)
+            painter.setPen(color)
+            font = self.font()
+            font.setPointSizeF(font.pointSizeF() * 1.15)
+            painter.setFont(font)
+            painter.drawText(
+                self.viewport().rect(),
+                Qt.AlignmentFlag.AlignCenter,
+                "Drop video files here\nor use Add Files",
+            )
+            painter.end()
 
 
 class MainWindow(QMainWindow):
@@ -83,7 +106,7 @@ class MainWindow(QMainWindow):
         toolbar.addStretch()
         queue_lay.addLayout(toolbar)
 
-        self.table = QTableView()
+        self.table = QueueView()
         self.table.setModel(self.model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setItemDelegateForColumn(3, ProgressDelegate(self.table))
@@ -145,6 +168,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage("Ready")
 
     def _wire(self) -> None:
+        QApplication.instance().installEventFilter(self)
         self.add_files_btn.clicked.connect(self._add_files_dialog)
         self.add_folder_btn.clicked.connect(self._add_folder_dialog)
         self.remove_btn.clicked.connect(self._remove_selected)
@@ -162,6 +186,15 @@ class MainWindow(QMainWindow):
     def on_theme_changed(self) -> None:
         self.model.set_colors(theme.current_colors())
         self.model.refresh_status()
+
+    def eventFilter(self, obj, event) -> bool:
+        # Clicking anywhere outside the queue table clears the selection, so
+        # a row does not stay highlighted after the user moves on.
+        if event.type() == QEvent.Type.MouseButtonPress:
+            point = event.globalPosition().toPoint()
+            if not self.table.rect().contains(self.table.mapFromGlobal(point)):
+                self.table.selectionModel().clearSelection()
+        return super().eventFilter(obj, event)
 
     # --- queue management --------------------------------------------------
 

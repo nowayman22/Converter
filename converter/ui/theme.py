@@ -47,12 +47,23 @@ def _color(colors: dict[str, str], key: str) -> QColor:
     return QColor(colors.get(key, FALLBACK_COLORS.get(key, "#000000")))
 
 
+def _mix(a: QColor, b: QColor, t: float) -> QColor:
+    """Linear blend of a and b; t=0 is a, t=1 is b."""
+    return QColor(
+        int(a.red() + (b.red() - a.red()) * t),
+        int(a.green() + (b.green() - a.green()) * t),
+        int(a.blue() + (b.blue() - a.blue()) * t),
+    )
+
+
 def build_palette(colors: dict[str, str]) -> QPalette:
     bg = _color(colors, "background")
     fg = _color(colors, "foreground")
     base = _color(colors, "color0")
     accent = _color(colors, "accent")
-    disabled = _color(colors, "color8")
+    # A readable muted text derived from the theme's own fg/bg, instead of
+    # color8 which some themes set equal to the background.
+    disabled = _mix(bg, fg, 0.55)
 
     p = QPalette()
     p.setColor(QPalette.ColorRole.Window, bg)
@@ -82,10 +93,14 @@ def build_stylesheet(colors: dict[str, str]) -> str:
     base = _color(colors, "color0").name()
     bg = _color(colors, "background").name()
     fg = _color(colors, "foreground").name()
-    dim = _color(colors, "color8").name()
+    fgc = _color(colors, "foreground")
+    bgc = _color(colors, "background")
+    # Derived instead of color8: some themes set color8 == background, which
+    # would make dim text and borders invisible.
+    dim = _mix(bgc, fgc, 0.55).name()
+    border = _mix(bgc, fgc, 0.30).name()
     sel_bg = _color(colors, "selection_background").name()
     sel_fg = _color(colors, "selection_foreground").name()
-    border = _color(colors, "color8").name()
     return f"""
 QMainWindow {{ background: {bg}; }}
 QWidget {{ color: {fg}; }}
@@ -109,15 +124,16 @@ QToolButton {{
 QToolButton:hover {{ border-color: {accent}; }}
 QToolButton:checked {{ background: {sel_bg}; color: {sel_fg}; border-color: {sel_bg}; }}
 
-QPushButton {{ background: {base}; border: 1px solid {border}; border-radius: 4px; padding: 4px 10px; }}
+QPushButton {{ background: {base}; color: {fg}; border: 1px solid {border}; border-radius: 4px; padding: 4px 10px; }}
 QPushButton:hover {{ border-color: {accent}; }}
-QPushButton:disabled {{ color: {dim}; border-color: {base}; }}
+QPushButton:disabled {{ color: {dim}; border-color: {border}; }}
 #primaryButton {{ background: {sel_bg}; color: {sel_fg}; border: none; font-weight: bold; padding: 4px 14px; }}
+#primaryButton:disabled {{ background: {border}; color: {dim}; }}
 
 #popoverFrame {{ background: {base}; border: 1px solid {accent}; border-radius: 6px; }}
 
-QListWidget {{ background: {base}; border: none; outline: none; padding: 2px; }}
-QListWidget::item {{ padding: 4px 8px; border-radius: 3px; }}
+QListWidget {{ background: {base}; border: none; outline: none; padding: 4px; }}
+QListWidget::item {{ padding: 6px 10px; border-radius: 3px; }}
 QListWidget::item:selected {{ background: {sel_bg}; color: {sel_fg}; }}
 
 QTableView {{

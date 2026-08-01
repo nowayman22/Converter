@@ -13,7 +13,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSlider,
     QSpinBox,
-    QStackedWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -50,8 +49,6 @@ class SettingsStrip(QWidget):
         self._current_field = ""
         self._chips: dict[str, QToolButton] = {}
         self._popover = FieldPopover(self)
-        self._stack = QStackedWidget()
-        self._popover.set_content(self._stack)
         self._build_strip()
         self._build_pages()
         self._rebuild_quality()
@@ -79,12 +76,10 @@ class SettingsStrip(QWidget):
         for c in Codec:
             self.codec_list.addItem(c.value)
         self.codec_list.itemClicked.connect(self._choose_codec)
-        self._stack.addWidget(self.codec_list)
 
         self.quality_page = QWidget()
         self._quality_layout = QVBoxLayout(self.quality_page)
         self._quality_layout.setContentsMargins(0, 0, 0, 0)
-        self._stack.addWidget(self.quality_page)
 
         self.res_page = QWidget()
         rl = QVBoxLayout(self.res_page)
@@ -110,13 +105,11 @@ class SettingsStrip(QWidget):
         cl.addWidget(self.res_h)
         self.custom_res = custom_row
         rl.addWidget(custom_row)
-        self._stack.addWidget(self.res_page)
 
         self.fps_list = QListWidget()
         for label, _ in presets.FPS_PRESETS:
             self.fps_list.addItem(label)
         self.fps_list.itemClicked.connect(self._choose_fps)
-        self._stack.addWidget(self.fps_list)
 
         self.audio_page = QWidget()
         al = QVBoxLayout(self.audio_page)
@@ -130,7 +123,6 @@ class SettingsStrip(QWidget):
         self.audio_bitrate.setCurrentText("256")
         self.audio_bitrate.currentTextChanged.connect(self._choose_bitrate)
         al.addWidget(self.audio_bitrate)
-        self._stack.addWidget(self.audio_page)
 
         self.dest_page = QWidget()
         dl = QVBoxLayout(self.dest_page)
@@ -142,7 +134,15 @@ class SettingsStrip(QWidget):
         dl.addWidget(self.dest_path)
         dl.addWidget(browse)
         dl.addWidget(self.overwrite)
-        self._stack.addWidget(self.dest_page)
+
+        self._pages = {
+            "codec": self.codec_list,
+            "quality": self.quality_page,
+            "res": self.res_page,
+            "fps": self.fps_list,
+            "audio": self.audio_page,
+            "dest": self.dest_page,
+        }
 
     # --- popover mechanics -------------------------------------------------
 
@@ -152,19 +152,9 @@ class SettingsStrip(QWidget):
             return
         self._current_field = key
         self._refresh_field(key)
-        self._stack.setCurrentWidget(self._page_for(key))
+        self._popover.set_content(self._pages[key])
         self._popover.adjustSize()
         self._popover.show_under(self._chips[key])
-
-    def _page_for(self, key: str) -> QWidget:
-        return {
-            "codec": self.codec_list,
-            "quality": self.quality_page,
-            "res": self.res_page,
-            "fps": self.fps_list,
-            "audio": self.audio_page,
-            "dest": self.dest_page,
-        }[key]
 
     def _refresh_field(self, key: str) -> None:
         s = self._settings
