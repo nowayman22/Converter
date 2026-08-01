@@ -1,7 +1,10 @@
 from pathlib import Path
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
+
 from converter.core.probe import MediaInfo
-from converter.ui.queue_model import QueueModel, Status
+from converter.ui.queue_model import PROGRESS_ROLE, QueueModel, Status
 
 
 def make_info(name="clip.mp4"):
@@ -73,3 +76,40 @@ def test_update_out_of_range_is_ignored():
     m.add(make_info())
     m.update(5, status=Status.DONE)
     assert m.items[0].status == Status.PENDING
+
+
+COLORS = {
+    "accent": "#7aa2f7",
+    "color8": "#444b6a",
+    "selection_background": "#f7768e",
+}
+
+
+def test_status_foreground_colors():
+    m = QueueModel(colors=COLORS)
+    m.add(make_info("a.mp4"))
+    m.update(0, status=Status.RUNNING)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.ForegroundRole) == QColor("#7aa2f7")
+    m.update(0, status=Status.DONE)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.ForegroundRole) == QColor("#444b6a")
+    m.update(0, status=Status.FAILED)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.ForegroundRole) == QColor("#f7768e")
+
+
+def test_status_bold_for_running_and_failed():
+    m = QueueModel(colors=COLORS)
+    m.add(make_info("a.mp4"))
+    m.update(0, status=Status.PENDING)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.FontRole) is None
+    m.update(0, status=Status.RUNNING)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.FontRole).bold()
+    m.update(0, status=Status.CANCELLED)
+    assert m.data(m.index(0, 2), Qt.ItemDataRole.FontRole) is None
+
+
+def test_progress_role_returns_float():
+    m = QueueModel()
+    m.add(make_info("a.mp4"))
+    m.update(0, progress=42.0)
+    assert m.data(m.index(0, 3), PROGRESS_ROLE) == 42.0
+    assert m.data(m.index(0, 3)) == "42%"

@@ -5,8 +5,10 @@ from enum import Enum
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt
+from PySide6.QtGui import QColor, QFont
 
 from converter.core.probe import MediaInfo
+from converter.ui import theme
 
 
 class Status(Enum):
@@ -15,6 +17,16 @@ class Status(Enum):
     DONE = "Done"
     FAILED = "Failed"
     CANCELLED = "Cancelled"
+
+
+STATUS_COLOR_KEYS = {
+    Status.RUNNING: "accent",
+    Status.DONE: "color8",
+    Status.FAILED: "selection_background",
+    Status.CANCELLED: "selection_background",
+}
+BOLD_STATUSES = {Status.RUNNING, Status.FAILED}
+PROGRESS_ROLE = Qt.ItemDataRole.UserRole + 1
 
 
 @dataclass
@@ -29,9 +41,22 @@ HEADERS = ("File", "Source", "Status", "Progress")
 
 
 class QueueModel(QAbstractTableModel):
-    def __init__(self) -> None:
+    def __init__(self, colors: dict[str, str] | None = None) -> None:
         super().__init__()
         self.items: list[QueueItem] = []
+        self._colors = colors
+
+    def set_colors(self, colors: dict[str, str]) -> None:
+        self._colors = colors
+
+    def refresh_status(self) -> None:
+        if not self.items:
+            return
+        self.dataChanged.emit(
+            self.index(0, 2),
+            self.index(len(self.items) - 1, 3),
+            [Qt.ItemDataRole.ForegroundRole, Qt.ItemDataRole.FontRole, PROGRESS_ROLE],
+        )
 
     def rowCount(self, parent: QModelIndex = QModelIndex()) -> int:
         return 0 if parent.isValid() else len(self.items)
@@ -48,11 +73,27 @@ class QueueModel(QAbstractTableModel):
         if not index.isValid():
             return None
         item = self.items[index.row()]
+        col = index.column()
+        if col == 2 and role == Qt.ItemDataRole.ForegroundRole:
+            key = STATUS_COLOR_KEYS.get(item.status)
+            if key:
+                table = self._colors if self._colors is not None else theme.current_colors()
+                value = table.get(key)
+                if value:
+                    return QColor(value)
+            return None
+        if col == 2 and role == Qt.ItemDataRole.FontRole:
+            if item.status in BOLD_STATUSES:
+                f = QFont()
+                f.setBold(True)
+                return f
+            return None
+        if col == 3 and role == PROGRESS_ROLE:
+            return item.progress
         if role == Qt.ItemDataRole.ToolTipRole:
             return item.error or None
         if role != Qt.ItemDataRole.DisplayRole:
             return None
-        col = index.column()
         if col == 0:
             return item.info.path.name
         if col == 1:
