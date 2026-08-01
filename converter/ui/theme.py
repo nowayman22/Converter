@@ -3,7 +3,7 @@ from __future__ import annotations
 import tomllib
 from pathlib import Path
 
-from PySide6.QtCore import QFileSystemWatcher, QObject
+from PySide6.QtCore import QFileSystemWatcher, QObject, Signal
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication
 
@@ -21,6 +21,17 @@ FALLBACK_COLORS: dict[str, str] = {
     "color0": "#3c3836",
     "color8": "#928374",
 }
+
+_CURRENT: dict[str, str] = dict(FALLBACK_COLORS)
+
+
+def current_colors() -> dict[str, str]:
+    return dict(_CURRENT)
+
+
+def set_current_colors(colors: dict[str, str]) -> None:
+    _CURRENT.clear()
+    _CURRENT.update(colors)
 
 
 def load_colors(path: Path = OMARCHY_COLORS) -> dict[str, str] | None:
@@ -69,16 +80,83 @@ def build_palette(colors: dict[str, str]) -> QPalette:
 def build_stylesheet(colors: dict[str, str]) -> str:
     accent = _color(colors, "accent").name()
     base = _color(colors, "color0").name()
+    bg = _color(colors, "background").name()
     fg = _color(colors, "foreground").name()
-    return (
-        f"QProgressBar::chunk {{ background-color: {accent}; }}\n"
-        f"QToolTip {{ background-color: {base}; color: {fg}; "
-        f"border: 1px solid {accent}; }}"
-    )
+    dim = _color(colors, "color8").name()
+    sel_bg = _color(colors, "selection_background").name()
+    sel_fg = _color(colors, "selection_foreground").name()
+    border = _color(colors, "color8").name()
+    return f"""
+QMainWindow {{ background: {bg}; }}
+QWidget {{ color: {fg}; }}
+
+#headerBar {{
+  background: {base};
+  border-bottom: 1px solid {border};
+  padding: 5px 12px;
+  font-weight: bold;
+  letter-spacing: 1px;
+}}
+
+#settingsStrip {{ background: {base}; border-bottom: 1px solid {border}; }}
+
+QToolButton {{
+  background: {base};
+  border: 1px solid {border};
+  border-radius: 4px;
+  padding: 3px 8px;
+}}
+QToolButton:hover {{ border-color: {accent}; }}
+QToolButton:checked {{ background: {sel_bg}; color: {sel_fg}; border-color: {sel_bg}; }}
+
+QPushButton {{ background: {base}; border: 1px solid {border}; border-radius: 4px; padding: 4px 10px; }}
+QPushButton:hover {{ border-color: {accent}; }}
+QPushButton:disabled {{ color: {dim}; border-color: {base}; }}
+#primaryButton {{ background: {sel_bg}; color: {sel_fg}; border: none; font-weight: bold; padding: 4px 14px; }}
+
+#popoverFrame {{ background: {base}; border: 1px solid {accent}; border-radius: 6px; }}
+
+QListWidget {{ background: {base}; border: none; outline: none; padding: 2px; }}
+QListWidget::item {{ padding: 4px 8px; border-radius: 3px; }}
+QListWidget::item:selected {{ background: {sel_bg}; color: {sel_fg}; }}
+
+QTableView {{
+  background: {bg};
+  alternate-background-color: {base};
+  gridline-color: {base};
+  border: none;
+  selection-background-color: {base};
+}}
+QTableView::item:selected {{ color: {fg}; background: {base}; }}
+QHeaderView::section {{
+  background: {base}; color: {dim}; border: none;
+  border-bottom: 1px solid {border}; padding: 4px 6px;
+}}
+
+QProgressBar {{ background: {base}; border: none; border-radius: 3px; }}
+QProgressBar::chunk {{ background: {accent}; border-radius: 3px; }}
+
+QPlainTextEdit {{ background: {bg}; color: {fg}; border: none; border-top: 1px solid {border}; }}
+
+QToolTip {{ background-color: {base}; color: {fg}; border: 1px solid {accent}; }}
+
+QScrollBar:vertical {{ background: {bg}; width: 10px; margin: 0; }}
+QScrollBar::handle:vertical {{ background: {border}; border-radius: 5px; min-height: 20px; }}
+QScrollBar::handle:vertical:hover {{ background: {accent}; }}
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; width: 0; }}
+QScrollBar:horizontal {{ background: {bg}; height: 10px; margin: 0; }}
+QScrollBar::handle:horizontal {{ background: {border}; border-radius: 5px; min-width: 20px; }}
+QScrollBar::handle:horizontal:hover {{ background: {accent}; }}
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ height: 0; width: 0; }}
+
+QLineEdit {{ background: {bg}; border: 1px solid {border}; border-radius: 3px; padding: 3px 6px; }}
+QSpinBox {{ background: {bg}; border: 1px solid {border}; border-radius: 3px; padding: 2px 4px; }}
+"""
 
 
 def apply_theme(app: QApplication) -> None:
     colors = load_colors() or FALLBACK_COLORS
+    set_current_colors(colors)
     app.setStyle("Fusion")
     app.setPalette(build_palette(colors))
     app.setStyleSheet(build_stylesheet(colors))
@@ -86,6 +164,8 @@ def apply_theme(app: QApplication) -> None:
 
 class ThemeWatcher(QObject):
     """Re-applies the Omarchy theme when the current-theme symlink changes."""
+
+    changed = Signal()
 
     def __init__(self, app: QApplication, parent: QObject | None = None) -> None:
         super().__init__(parent)
@@ -99,6 +179,7 @@ class ThemeWatcher(QObject):
         if str(OMARCHY_CURRENT) not in self._watcher.directories():
             self._watcher.addPath(str(OMARCHY_CURRENT))
         apply_theme(self._app)
+        self.changed.emit()
 
 
 def make_watcher(app: QApplication) -> ThemeWatcher | None:

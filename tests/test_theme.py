@@ -65,3 +65,33 @@ def test_stylesheet_uses_accent():
     assert FALLBACK_COLORS["accent"] in css
     assert "QProgressBar::chunk" in css
     assert "QToolTip" in css
+
+
+import converter.ui.theme as theme
+
+
+def test_current_colors_defaults_to_fallback():
+    assert theme.current_colors()["accent"] == theme.FALLBACK_COLORS["accent"]
+
+
+def test_set_current_colors_updates_cache():
+    theme.set_current_colors({"accent": "#112233"})
+    try:
+        assert theme.current_colors()["accent"] == "#112233"
+    finally:
+        theme.set_current_colors(theme.FALLBACK_COLORS)
+
+
+def test_stylesheet_covers_new_widgets():
+    css = build_stylesheet(FALLBACK_COLORS)
+    for selector in (
+        "QToolButton", "#primaryButton", "QTableView", "QHeaderView::section",
+        "QListWidget::item:selected", "QScrollBar::handle:vertical",
+        "QPlainTextEdit", "QProgressBar",
+    ):
+        assert selector in css
+
+
+def test_theme_watcher_has_changed_signal():
+    from converter.ui.theme import ThemeWatcher
+    assert hasattr(ThemeWatcher, "changed")
